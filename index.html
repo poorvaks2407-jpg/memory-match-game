@@ -1,153 +1,634 @@
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Memory Match</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AI Memory Match</title>
+
 <style>
-  :root {
-    --bg: #1f2a44;
-    --panel: #2b3a5c;
-    --back: #f2b134;
-    --front: #fffdf7;
-    --ok: #3ddc97;
-    --text: #f5f3ee;
-  }
-  * { box-sizing: border-box; }
-  body {
-    margin: 0; min-height: 100vh; display: flex; flex-direction: column;
-    align-items: center; justify-content: center; gap: 14px; padding: 16px;
-    background: var(--bg); color: var(--text);
-    font-family: "Trebuchet MS", "Segoe UI", sans-serif;
-  }
-  h1 { margin: 0; font-size: 1.7rem; }
-  #status { min-height: 1.4em; font-size: 1rem; opacity: .9; text-align: center; }
-  .bar { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; justify-content: center; }
-  .stat { background: var(--panel); padding: 6px 14px; border-radius: 8px; font-size: .95rem; }
-  select, button {
-    font: inherit; padding: 7px 14px; border-radius: 8px; border: 0; cursor: pointer;
-    background: var(--back); color: #2a1f00; font-weight: 700;
-  }
-  #board { display: grid; gap: 10px; width: min(92vw, 460px); }
-  .card { aspect-ratio: 1; perspective: 600px; cursor: pointer; border: 0; background: none; padding: 0; }
-  .inner {
-    position: relative; width: 100%; height: 100%;
-    transform-style: preserve-3d; transition: transform .4s;
-  }
-  .card.open .inner, .card.matched .inner { transform: rotateY(180deg); }
-  .face {
-    position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
-    border-radius: 10px; backface-visibility: hidden; font-size: clamp(1.6rem, 8vw, 2.6rem);
-  }
-  .back { background: var(--back); color: #7a5600; font-weight: 700; }
-  .front { background: var(--front); transform: rotateY(180deg); }
-  .card.matched .front { background: var(--ok); }
-  .card:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
-  .locked { pointer-events: none; }
-  @media (prefers-reduced-motion: reduce) { .inner { transition: none; } }
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  font-family: Arial, sans-serif;
+  background: #0b1020;
+  color: white;
+  min-height: 100vh;
+  padding: 25px 15px;
+}
+
+.container {
+  max-width: 850px;
+  margin: auto;
+  text-align: center;
+}
+
+h1 {
+  font-size: 34px;
+  color: #60e6d0;
+  margin-bottom: 8px;
+}
+
+.subtitle {
+  color: #9ba8c7;
+  margin-bottom: 25px;
+}
+
+.panel {
+  background: #151d32;
+  padding: 18px;
+  border-radius: 15px;
+  margin-bottom: 20px;
+}
+
+.scores {
+  display: flex;
+  justify-content: space-around;
+  gap: 10px;
+}
+
+.score {
+  flex: 1;
+  padding: 15px;
+  border-radius: 12px;
+  background: #202b45;
+}
+
+.score h3 {
+  font-size: 15px;
+  color: #aab7d5;
+}
+
+.score p {
+  font-size: 30px;
+  font-weight: bold;
+  margin-top: 8px;
+}
+
+#playerScore {
+  color: #60e6d0;
+}
+
+#aiScore {
+  color: #c49bff;
+}
+
+.settings {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+select, button {
+  padding: 11px 17px;
+  border: none;
+  border-radius: 8px;
+  font-size: 14px;
+}
+
+select {
+  background: #273450;
+  color: white;
+}
+
+button {
+  background: #60e6d0;
+  color: #101827;
+  font-weight: bold;
+  cursor: pointer;
+}
+
+button:hover {
+  opacity: 0.85;
+}
+
+.status {
+  color: #60e6d0;
+  font-size: 17px;
+  font-weight: bold;
+  min-height: 25px;
+  margin: 15px 0;
+}
+
+.stats {
+  display: flex;
+  justify-content: center;
+  gap: 30px;
+  color: #b5c0dc;
+  margin-bottom: 20px;
+  flex-wrap: wrap;
+}
+
+.board {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 12px;
+  max-width: 540px;
+  margin: auto;
+}
+
+.card {
+  aspect-ratio: 1;
+  background: #253451;
+  border: 2px solid #344765;
+  border-radius: 12px;
+  font-size: clamp(25px, 6vw, 42px);
+  cursor: pointer;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  transition: 0.25s;
+  user-select: none;
+}
+
+.card:hover:not(.open):not(.matched) {
+  transform: translateY(-3px);
+  border-color: #60e6d0;
+}
+
+.card.open {
+  background: #e0e9ff;
+  color: #101827;
+  border-color: #60e6d0;
+}
+
+.card.matched {
+  background: #164c43;
+  border-color: #60e6d0;
+  cursor: default;
+  opacity: 0.7;
+}
+
+.card:disabled {
+  cursor: default;
+}
+
+.info {
+  margin-top: 22px;
+  color: #8d9bb9;
+  font-size: 13px;
+  line-height: 1.7;
+}
+
+@media (max-width: 480px) {
+  h1 { font-size: 27px; }
+  .board { gap: 7px; }
+  .card { border-radius: 8px; }
+  .stats { gap: 15px; font-size: 13px; }
+}
 </style>
 </head>
+
 <body>
-  <h1>Memory Match</h1>
-  <div class="bar">
-    <select id="size" aria-label="Board size">
-      <option value="8">4 x 4 (Easy)</option>
-      <option value="12">4 x 6 (Medium)</option>
+
+<div class="container">
+
+  <h1>🧠 AI Memory Match</h1>
+  <p class="subtitle">Challenge the computer's memory!</p>
+
+  <div class="panel scores">
+    <div class="score">
+      <h3>YOU</h3>
+      <p id="playerScore">0</p>
+    </div>
+
+    <div class="score">
+      <h3>AI COMPUTER</h3>
+      <p id="aiScore">0</p>
+    </div>
+  </div>
+
+  <div class="panel settings">
+    <label for="difficulty">AI Difficulty:</label>
+
+    <select id="difficulty">
+      <option value="easy">Easy</option>
+      <option value="medium" selected>Medium</option>
+      <option value="expert">Expert</option>
     </select>
-    <button id="restart">New game</button>
+
+    <button id="restart">Restart Game</button>
   </div>
-  <div class="bar">
-    <span class="stat">Moves: <b id="moves">0</b></span>
-    <span class="stat">Time: <b id="time">0</b>s</span>
-    <span class="stat">Matched: <b id="matched">0</b></span>
+
+  <div class="status" id="status">
+    Memorise the cards!
   </div>
-  <div id="status"></div>
-  <div id="board"></div>
+
+  <div class="stats">
+    <span>Moves: <b id="moves">0</b></span>
+    <span>Time: <b id="time">0</b>s</span>
+    <span>Pairs: <b id="pairs">0</b>/8</span>
+  </div>
+
+  <div class="board" id="board"></div>
+
+  <div class="info">
+    Match all pairs before the AI does.<br>
+    The AI remembers cards it has already seen and uses that
+    information to make smarter decisions.
+  </div>
+
+</div>
 
 <script>
-  const EMOJIS = ["🍎","🐶","🚀","🎸","🌈","🐱","⚽","🍕","🦋","🎲","🌻","🍩"];
-  const PREVIEW_MS = 3000;   // how long all cards are shown at the start
+const EMOJIS = [
+  "🍎", "🚀", "🐱", "⚽",
+  "🌈", "🎸", "🍕", "🦋"
+];
 
-  const board = document.getElementById("board");
-  const statusEl = document.getElementById("status");
-  const movesEl = document.getElementById("moves");
-  const timeEl = document.getElementById("time");
-  const matchedEl = document.getElementById("matched");
-  const sizeEl = document.getElementById("size");
+const PREVIEW_MS = 3000;
 
-  let first = null, second = null, busy = true;
-  let moves = 0, matches = 0, pairs = 0, seconds = 0;
-  let timer = null, previewTimer = null;
+const board = document.getElementById("board");
+const statusEl = document.getElementById("status");
+const movesEl = document.getElementById("moves");
+const timeEl = document.getElementById("time");
+const pairsEl = document.getElementById("pairs");
+const playerScoreEl = document.getElementById("playerScore");
+const aiScoreEl = document.getElementById("aiScore");
+const difficultyEl = document.getElementById("difficulty");
 
-  function shuffle(arr) {
-    for (let i = arr.length - 1; i > 0; i--) {
-      const j = Math.floor(Math.random() * (i + 1));
-      [arr[i], arr[j]] = [arr[j], arr[i]];
-    }
-    return arr;
-  }
+let cards = [];
+let first = null;
+let second = null;
 
-  function startGame() {
-    clearInterval(timer); clearTimeout(previewTimer);
-    pairs = parseInt(sizeEl.value, 10);
-    moves = 0; matches = 0; seconds = 0; first = second = null; busy = true;
-    movesEl.textContent = 0; matchedEl.textContent = 0; timeEl.textContent = 0;
+let moves = 0;
+let seconds = 0;
+let playerScore = 0;
+let aiScore = 0;
 
-    const deck = shuffle([...EMOJIS.slice(0, pairs), ...EMOJIS.slice(0, pairs)]);
-    const cols = 4;
-    board.style.gridTemplateColumns = `repeat(${cols}, 1fr)`;
-    board.innerHTML = "";
+let busy = true;
+let gameOver = false;
+let currentTurn = "player";
 
-    deck.forEach(symbol => {
-      const card = document.createElement("button");
-      card.className = "card open";           // start face-up for the preview
-      card.dataset.symbol = symbol;
-      card.setAttribute("aria-label", "Card");
-      card.innerHTML =
-        `<div class="inner"><div class="face back">?</div><div class="face front">${symbol}</div></div>`;
-      card.addEventListener("click", () => flip(card));
-      board.appendChild(card);
+let timer = null;
+let previewTimer = null;
+let aiTimer = null;
+
+let aiMemory = new Map();
+
+// AI memory retention based on difficulty
+function memoryChance() {
+  if (difficultyEl.value === "easy") return 0.5;
+  if (difficultyEl.value === "medium") return 0.8;
+  return 1;
+}
+
+// Shuffle cards
+function shuffle(array) {
+  return array.sort(() => Math.random() - 0.5);
+}
+
+// Start a new game
+function startGame() {
+  clearInterval(timer);
+  clearTimeout(previewTimer);
+  clearTimeout(aiTimer);
+
+  moves = 0;
+  seconds = 0;
+  playerScore = 0;
+  aiScore = 0;
+
+  first = null;
+  second = null;
+
+  busy = true;
+  gameOver = false;
+  currentTurn = "player";
+
+  aiMemory = new Map();
+
+  movesEl.textContent = 0;
+  timeEl.textContent = 0;
+  pairsEl.textContent = 0;
+  playerScoreEl.textContent = 0;
+  aiScoreEl.textContent = 0;
+
+  statusEl.textContent = "Memorise the cards!";
+
+  const symbols = shuffle([...EMOJIS, ...EMOJIS]);
+
+  cards = symbols.map((symbol, index) => ({
+    index,
+    symbol,
+    matched: false
+  }));
+
+  board.innerHTML = "";
+
+  cards.forEach(cardData => {
+    const card = document.createElement("button");
+
+    card.className = "card open";
+    card.type = "button";
+    card.textContent = cardData.symbol;
+    card.dataset.index = cardData.index;
+    card.setAttribute("aria-label", "Memory card");
+
+    card.addEventListener("click", () => {
+      playerFlip(cardData.index);
     });
 
-    statusEl.textContent = "Memorise the cards...";
-    previewTimer = setTimeout(() => {
-      document.querySelectorAll(".card").forEach(c => c.classList.remove("open"));
-      statusEl.textContent = "Find the matching pairs!";
-      busy = false;
-      timer = setInterval(() => { seconds++; timeEl.textContent = seconds; }, 1000);
-    }, PREVIEW_MS);
+    board.appendChild(card);
+  });
+
+  // AI also sees the initial card preview
+  cards.forEach(card => {
+    rememberCard(card.index, card.symbol);
+  });
+
+  previewTimer = setTimeout(() => {
+    document.querySelectorAll(".card").forEach(card => {
+      card.classList.remove("open");
+      card.textContent = "?";
+    });
+
+    statusEl.textContent = "Your turn! Find a matching pair.";
+    busy = false;
+
+    timer = setInterval(() => {
+      seconds++;
+      timeEl.textContent = seconds;
+    }, 1000);
+
+  }, PREVIEW_MS);
+}
+
+// Remember a revealed card
+function rememberCard(index, symbol) {
+  if (!aiMemory.has(symbol)) {
+    aiMemory.set(symbol, new Set());
   }
 
-  function flip(card) {
-    if (busy || card.classList.contains("open") || card.classList.contains("matched")) return;
-    card.classList.add("open");
+  aiMemory.get(symbol).add(index);
+}
 
-    if (!first) { first = card; return; }
-    second = card;
-    moves++; movesEl.textContent = moves;
-    busy = true;
+// Reveal a card
+function revealCard(index) {
+  const card = cards[index];
+  const element = board.children[index];
 
-    if (first.dataset.symbol === second.dataset.symbol) {
-      first.classList.add("matched"); second.classList.add("matched");
-      matches++; matchedEl.textContent = matches;
+  element.classList.add("open");
+  element.textContent = card.symbol;
+
+  // AI learns from every revealed card
+  rememberCard(index, card.symbol);
+}
+
+// Hide unmatched cards
+function hideCards(a, b) {
+  [a, b].forEach(index => {
+    const element = board.children[index];
+    element.classList.remove("open");
+    element.textContent = "?";
+  });
+}
+
+// Handle matched cards
+function markMatched(a, b) {
+  cards[a].matched = true;
+  cards[b].matched = true;
+
+  [a, b].forEach(index => {
+    const element = board.children[index];
+    element.classList.add("matched");
+    element.disabled = true;
+  });
+
+  pairsEl.textContent =
+    cards.filter(card => card.matched).length / 2;
+}
+
+// Player's turn
+function playerFlip(index) {
+  if (
+    busy ||
+    gameOver ||
+    currentTurn !== "player" ||
+    cards[index].matched
+  ) return;
+
+  const element = board.children[index];
+
+  if (element.classList.contains("open")) return;
+
+  revealCard(index);
+
+  if (first === null) {
+    first = index;
+    return;
+  }
+
+  second = index;
+  moves++;
+  movesEl.textContent = moves;
+
+  busy = true;
+
+  if (cards[first].symbol === cards[second].symbol) {
+    markMatched(first, second);
+    playerScore++;
+    playerScoreEl.textContent = playerScore;
+
+    resetPick();
+
+    if (checkWinner()) return;
+
+    statusEl.textContent = "Great match! You play again.";
+
+    setTimeout(() => {
+      busy = false;
+    }, 500);
+
+  } else {
+    statusEl.textContent = "Not a match! AI's turn.";
+
+    const a = first;
+    const b = second;
+
+    setTimeout(() => {
+      hideCards(a, b);
       resetPick();
-      if (matches === pairs) {
-        clearInterval(timer);
-        statusEl.textContent = `You won in ${moves} moves and ${seconds} seconds!`;
-      }
-    } else {
-      setTimeout(() => {
-        first.classList.remove("open"); second.classList.remove("open");
-        resetPick();
-      }, 800);
+
+      currentTurn = "ai";
+      aiTurn();
+    }, 900);
+  }
+}
+
+// Reset selected cards
+function resetPick() {
+  first = null;
+  second = null;
+}
+
+// Get available unmatched cards
+function availableCards() {
+  return cards.filter(card => !card.matched);
+}
+
+// Get known matching pairs from AI memory
+function findKnownPair() {
+  const chance = memoryChance();
+
+  for (const [symbol, positions] of aiMemory) {
+    const available = [...positions].filter(
+      index => !cards[index].matched
+    );
+
+    if (available.length >= 2 && Math.random() <= chance) {
+      return available.slice(0, 2);
     }
   }
 
-  function resetPick() { first = second = null; busy = false; }
+  return null;
+}
 
-  document.getElementById("restart").addEventListener("click", startGame);
-  sizeEl.addEventListener("change", startGame);
-  startGame();
+// Choose an unknown card randomly
+function chooseUnknownCard(exclude = []) {
+  let unknown = availableCards().filter(card =>
+    !exclude.includes(card.index) &&
+    ![...aiMemory.values()].some(set => set.has(card.index))
+  );
+
+  // If no unknown cards remain, choose any available card
+  if (unknown.length === 0) {
+    unknown = availableCards().filter(card =>
+      !exclude.includes(card.index)
+    );
+  }
+
+  if (unknown.length === 0) return null;
+
+  return unknown[Math.floor(Math.random() * unknown.length)].index;
+}
+
+// Choose a second card using AI memory
+function chooseSecondCard(firstIndex) {
+  const symbol = cards[firstIndex].symbol;
+  const positions = aiMemory.get(symbol);
+
+  if (positions && Math.random() <= memoryChance()) {
+    for (const index of positions) {
+      if (
+        index !== firstIndex &&
+        !cards[index].matched
+      ) {
+        return index;
+      }
+    }
+  }
+
+  return chooseUnknownCard([firstIndex]);
+}
+
+// AI's turn
+function aiTurn() {
+  if (gameOver) return;
+
+  busy = true;
+  statusEl.textContent = "🤖 AI is thinking...";
+
+  aiTimer = setTimeout(() => {
+    const knownPair = findKnownPair();
+
+    let firstIndex;
+    let secondIndex;
+
+    if (knownPair) {
+      firstIndex = knownPair[0];
+      secondIndex = knownPair[1];
+      statusEl.textContent = "🤖 AI found a pair in its memory!";
+    } else {
+      firstIndex = chooseUnknownCard();
+
+      if (firstIndex === null) return;
+
+      secondIndex = chooseSecondCard(firstIndex);
+    }
+
+    if (secondIndex === null) return;
+
+    revealCard(firstIndex);
+
+    aiTimer = setTimeout(() => {
+      revealCard(secondIndex);
+
+      moves++;
+      movesEl.textContent = moves;
+
+      if (
+        cards[firstIndex].symbol === cards[secondIndex].symbol
+      ) {
+        markMatched(firstIndex, secondIndex);
+
+        aiScore++;
+        aiScoreEl.textContent = aiScore;
+
+        if (checkWinner()) return;
+
+        statusEl.textContent = "🤖 AI found a match! AI plays again.";
+
+        aiTimer = setTimeout(() => {
+          aiTurn();
+        }, 1000);
+
+      } else {
+        statusEl.textContent = "AI missed! Your turn.";
+
+        aiTimer = setTimeout(() => {
+          hideCards(firstIndex, secondIndex);
+
+          currentTurn = "player";
+          busy = false;
+
+          statusEl.textContent = "Your turn! Find a matching pair.";
+        }, 1000);
+      }
+
+    }, 700);
+
+  }, 900);
+}
+
+// Check for winner
+function checkWinner() {
+  const totalMatched = cards.every(card => card.matched);
+
+  if (!totalMatched) return false;
+
+  gameOver = true;
+  busy = true;
+
+  clearInterval(timer);
+  clearTimeout(aiTimer);
+
+  if (playerScore > aiScore) {
+    statusEl.textContent = "🎉 You defeated the AI!";
+  } else if (aiScore > playerScore) {
+    statusEl.textContent = "🤖 AI wins! Better luck next time.";
+  } else {
+    statusEl.textContent = "🤝 It's a draw!";
+  }
+
+  return true;
+}
+
+document.getElementById("restart").addEventListener(
+  "click",
+  startGame
+);
+
+difficultyEl.addEventListener("change", startGame);
+
+startGame();
 </script>
+
 </body>
 </html>
