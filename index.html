@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Memory Match</title>
+<style>
+  :root {
+    --bg: #1f2a44;
+    --panel: #2b3a5c;
+    --back: #f2b134;
+    --front: #fffdf7;
+    --ok: #3ddc97;
+    --text: #f5f3ee;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; min-height: 100vh; display: flex; flex-direction: column;
+    align-items: center; justify-content: center; gap: 14px; padding: 16px;
+    background: var(--bg); color: var(--text);
+    font-family: "Trebuchet MS", "Segoe UI", sans-serif;
+  }
+  h1 { margin: 0; font-size: 1.7rem; }
+  #status { min-height: 1.4em; font-size: 1rem; opacity: .9; text-align: center; }
+  .bar { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; justify-content: center; }
+  .stat { background: var(--panel); padding: 6px 14px; border-radius: 8px; font-size: .95rem; }
+  select, button {
+    font: inherit; padding: 7px 14px; border-radius: 8px; border: 0; cursor: pointer;
+    background: var(--back); color: #2a1f00; font-weight: 700;
+  }
+  #board { display: grid; gap: 10px; width: min(92vw, 460px); }
+  .card { aspect-ratio: 1; perspective: 600px; cursor: pointer; border: 0; background: none; padding: 0; }
+  .inner {
+    position: relative; width: 100%; height: 100%;
+    transform-style: preserve-3d; transition: transform .4s;
+  }
+  .card.open .inner, .card.matched .inner { transform: rotateY(180deg); }
+  .face {
+    position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+    border-radius: 10px; backface-visibility: hidden; font-size: clamp(1.6rem, 8vw, 2.6rem);
+  }
+  .back { background: var(--back); color: #7a5600; font-weight: 700; }
+  .front { background: var(--front); transform: rotateY(180deg); }
+  .card.matched .front { background: var(--ok); }
+  .card:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+  .locked { pointer-events: none; }
+  @media (prefers-reduced-motion: reduce) { .inner { transition: none; } }
+</style>
+</head>
+<body>
+  <h1>Memory Match</h1>
+  <div class="bar">
+    <select id="size" aria-label="Board size">
+      <option value="8">4 x 4 (Easy)</option>
+      <option value="12">4 x 6 (Medium)</option>
+    </select>
+    <button id="restart">New game</button>
+  </div>
+  <div class="bar">
+    <span class="stat">Moves: <b id="moves">0</b></span>
+    <span class="stat">Time: <b id="time">0</b>s</span>
+    <span class="stat">Matched: <b id="matched">0</b></span>
+  </div>
+  <div id="status"></div>
+  <div id="board"></div>
+
+<script>
+  const EMOJIS = ["🍎","🐶","🚀","🎸","🌈","🐱","⚽","🍕","🦋","🎲","🌻","🍩"];
+  const PREVIEW_MS = 3000;   // how long all cards are shown at the start
+
+  const board = document.getElementById("board");
+  const statusEl = document.getElementById("status");
+  const movesEl = document.getElementById("moves");
+  const timeEl = document.getElementById("time");
+  const matchedEl = document.getElementById("matched");
+  const sizeEl = document.getElementById("size");
+
+  let first = null, second = null, busy = true;
+  let moves = 0, matches = 0, pairs = 0, seconds = 0;
+  let timer = null, previewTimer = null;
+
+  function shuffle(arr) {
+    for (let i = arr.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [arr[i], arr[j]] = [arr[j], arr[i]];
+    }
+    return arr;
+  }
+
+  function startGame() {
+    clearInterval(timer); clearTimeout(previewTimer);
+    pairs = parseInt(sizeEl.value, 10);
+    moves = 0; matches = 0; seconds = 0; first = second = null; busy = true;
+    movesEl.textContent = 0; matchedEl.textContent = 0; timeEl.textContent = 0;
+
+    const deck = shuffle([...EMOJIS.slice(0, pairs), ...EMOJIS.slice(0, pairs)]);
+    const cols = 4;
+    board.style.gridTemplateColumns = `repeat(${cols}, 1fr)`;
+    board.innerHTML = "";
+
+    deck.forEach(symbol => {
+      const card = document.createElement("button");
+      card.className = "card open";           // start face-up for the preview
+      card.dataset.symbol = symbol;
+      card.setAttribute("aria-label", "Card");
+      card.innerHTML =
+        `<div class="inner"><div class="face back">?</div><div class="face front">${symbol}</div></div>`;
+      card.addEventListener("click", () => flip(card));
+      board.appendChild(card);
+    });
+
+    statusEl.textContent = "Memorise the cards...";
+    previewTimer = setTimeout(() => {
+      document.querySelectorAll(".card").forEach(c => c.classList.remove("open"));
+      statusEl.textContent = "Find the matching pairs!";
+      busy = false;
+      timer = setInterval(() => { seconds++; timeEl.textContent = seconds; }, 1000);
+    }, PREVIEW_MS);
+  }
+
+  function flip(card) {
+    if (busy || card.classList.contains("open") || card.classList.contains("matched")) return;
+    card.classList.add("open");
+
+    if (!first) { first = card; return; }
+    second = card;
+    moves++; movesEl.textContent = moves;
+    busy = true;
+
+    if (first.dataset.symbol === second.dataset.symbol) {
+      first.classList.add("matched"); second.classList.add("matched");
+      matches++; matchedEl.textContent = matches;
+      resetPick();
+      if (matches === pairs) {
+        clearInterval(timer);
+        statusEl.textContent = `You won in ${moves} moves and ${seconds} seconds!`;
+      }
+    } else {
+      setTimeout(() => {
+        first.classList.remove("open"); second.classList.remove("open");
+        resetPick();
+      }, 800);
+    }
+  }
+
+  function resetPick() { first = second = null; busy = false; }
+
+  document.getElementById("restart").addEventListener("click", startGame);
+  sizeEl.addEventListener("change", startGame);
+  startGame();
+</script>
+</body>
+</html>
